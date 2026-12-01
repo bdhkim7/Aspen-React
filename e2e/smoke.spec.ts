@@ -41,8 +41,8 @@ test.describe("core pages", () => {
     await page.getByPlaceholder("Name *").fill("E2E Smoke Test");
     await page.getByPlaceholder("Email *").fill("e2e-smoke@aspenimaging.com");
     await page.locator('select[name="country"]').selectOption("United States");
-    await page.locator('select[name="inquiry"]').selectOption("General Information");
-    await page.getByPlaceholder("Please describe what you need.").fill("Automated E2E smoke test inquiry.");
+    await page.locator('select[name="inquiry"]').selectOption("General Information Request");
+    await page.locator('textarea[name="message"]').fill("Automated E2E smoke test inquiry.");
     await page.locator('input[name="captcha"]').fill(captchaAnswer!);
 
     await page.getByRole("button", { name: "Send Inquiry" }).click();
