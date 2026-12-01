@@ -1,5 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
+if (!process.env.CI) {
+  try {
+    process.loadEnvFile?.(".env.local");
+  } catch {
+    // .env.local is optional
+  }
+}
+
 /** Amplify/CI builds the app and tests localhost; local default hits the preview. */
 const baseURL =
   process.env.PLAYWRIGHT_BASE_URL ??

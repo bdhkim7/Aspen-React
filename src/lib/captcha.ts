@@ -116,10 +116,10 @@ export function createCaptchaChallenge(): { token: string; image: string } {
   return { token, image: renderImage(answer) };
 }
 
-export function verifyCaptcha(token: string, attempt: string): boolean {
+export function decodeCaptchaToken(token: string): string | null {
   try {
     const buf = Buffer.from(token, "base64url");
-    if (buf.length < 29) return false;
+    if (buf.length < 29) return null;
     const iv = buf.subarray(0, 12);
     const tag = buf.subarray(12, 28);
     const encrypted = buf.subarray(28);
@@ -130,14 +130,20 @@ export function verifyCaptcha(token: string, attempt: string): boolean {
     ) as { answer?: string; exp?: number };
 
     if (!payload.answer || typeof payload.exp !== "number" || payload.exp < Date.now()) {
-      return false;
+      return null;
     }
 
-    const expected = Buffer.from(payload.answer.toUpperCase());
-    const given = Buffer.from(attempt.trim().toUpperCase());
-    if (expected.length !== given.length || expected.length === 0) return false;
-    return timingSafeEqual(expected, given);
+    return payload.answer;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function verifyCaptcha(token: string, attempt: string): boolean {
+  const answer = decodeCaptchaToken(token);
+  if (!answer) return false;
+  const expected = Buffer.from(answer.toUpperCase());
+  const given = Buffer.from(attempt.trim().toUpperCase());
+  if (expected.length !== given.length || expected.length === 0) return false;
+  return timingSafeEqual(expected, given);
 }

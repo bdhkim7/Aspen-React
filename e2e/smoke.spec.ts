@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { decodeCaptchaToken } from "../src/lib/captcha";
 
 test.describe("core pages", () => {
   test("homepage loads with brand and product lineup", async ({ page }) => {
@@ -22,15 +23,30 @@ test.describe("core pages", () => {
     await expect(page.getByRole("link", { name: "Contact Us" }).first()).toBeVisible();
   });
 
-  test("contact us page shows inquiry form", async ({ page }) => {
+  test("contact us page shows and submits inquiry form", async ({ page }) => {
+    const captchaResponsePromise = page.waitForResponse(
+      (res) => res.url().includes("/api/contact/captcha") && res.status() === 200,
+    );
     await page.goto("/contact-us");
+    const captchaResponse = await captchaResponsePromise;
+    const { token } = (await captchaResponse.json()) as { token: string };
+    const captchaAnswer = decodeCaptchaToken(token);
+    expect(captchaAnswer).toBeTruthy();
 
     await expect(page).toHaveTitle(/Contact/i);
     await expect(page.getByRole("heading", { name: /Contact us/i })).toBeVisible();
-    await expect(page.getByPlaceholder("Name *")).toBeVisible();
-    await expect(page.getByPlaceholder("Email *")).toBeVisible();
     await expect(page.getByRole("img", { name: "Security check" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Send Inquiry" })).toBeEnabled();
+
+    await page.getByPlaceholder("Name *").fill("E2E Smoke Test");
+    await page.getByPlaceholder("Email *").fill("e2e-smoke@aspenimaging.com");
+    await page.locator('select[name="country"]').selectOption("United States");
+    await page.locator('select[name="inquiry"]').selectOption("General Information");
+    await page.getByPlaceholder("Please describe what you need.").fill("Automated E2E smoke test inquiry.");
+    await page.locator('input[name="captcha"]').fill(captchaAnswer!);
+
+    await page.getByRole("button", { name: "Send Inquiry" }).click();
+    await expect(page).toHaveURL(/\/thank-you\/?$/);
   });
 
   test("faqs page loads", async ({ page }) => {
