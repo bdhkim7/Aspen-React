@@ -10,11 +10,7 @@ const ALWAYS_RECIPIENTS = ["bdhkim0@gmail.com", "monica@aspenimaging.com"];
 const E2E_SMOKE_EMAIL = "e2e-smoke@aspenimaging.com";
 const SES_SIMULATOR_RECIPIENT = "success@simulator.amazonses.com";
 
-function inquiryRecipients(senderEmail: string): string[] {
-  if (senderEmail.toLowerCase() === E2E_SMOKE_EMAIL) {
-    return [SES_SIMULATOR_RECIPIENT];
-  }
-
+function configuredRecipients(): string[] {
   const configured = (process.env.CONTACT_TO_EMAIL ?? "sales@aspenimaging.com")
     .split(",")
     .map((address) => address.trim())
@@ -30,7 +26,9 @@ function inquiryRecipients(senderEmail: string): string[] {
 }
 
 export async function sendContactInquiry(inquiry: ContactInquiry): Promise<void> {
-  const to = inquiryRecipients(inquiry.email);
+  const isSmokeTest = inquiry.email.toLowerCase() === E2E_SMOKE_EMAIL;
+  const realRecipients = configuredRecipients();
+  const to = isSmokeTest ? [SES_SIMULATOR_RECIPIENT] : realRecipients;
   const from =
     process.env.CONTACT_FROM_EMAIL ||
     (process.env.AWS_EXECUTION_ENV ? "aspenimaging20@gmail.com" : undefined);
@@ -41,8 +39,29 @@ export async function sendContactInquiry(inquiry: ContactInquiry): Promise<void>
     return;
   }
 
-  const { SESClient, SendEmailCommand } = await import("@aws-sdk/client-ses");
+  const {
+    SESClient,
+    SendEmailCommand,
+    GetIdentityVerificationAttributesCommand,
+  } = await import("@aws-sdk/client-ses");
   const client = new SESClient({ region });
+
+  if (isSmokeTest) {
+    const verification = await client.send(
+      new GetIdentityVerificationAttributesCommand({
+        Identities: realRecipients,
+      }),
+    );
+    const attrs = verification.VerificationAttributes ?? {};
+    const hasVerifiedRecipient = realRecipients.some(
+      (addr) => attrs[addr]?.VerificationStatus === "Success",
+    );
+    if (!hasVerifiedRecipient) {
+      throw new Error(
+        `No verified SES recipient found among: ${realRecipients.join(", ")}`,
+      );
+    }
+  }
 
   const body = [
     `Name: ${inquiry.name}`,

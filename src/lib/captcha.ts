@@ -116,10 +116,54 @@ export function createCaptchaChallenge(): { token: string; image: string } {
   return { token, image: renderImage(answer) };
 }
 
-export function decodeCaptchaToken(token: string): string | null {
+export function decodeCaptchaImage(imageDataUri: string): string {
+  const prefix = "data:image/svg+xml;base64,";
+  const svg = Buffer.from(
+    imageDataUri.startsWith(prefix) ? imageDataUri.slice(prefix.length) : imageDataUri,
+    "base64",
+  ).toString("utf8");
+
+  const rects: { x: number; y: number }[] = [];
+  const regex = /<rect x="(\d+)" y="(\d+)" width="4" height="4"/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(svg)) !== null) {
+    rects.push({ x: Number(match[1]), y: Number(match[2]) });
+  }
+
+  const scale = 4;
+  const glyphWidth = 5 * scale;
+  const gap = 8;
+  const padX = 14;
+  const chars: string[] = [];
+
+  for (let index = 0; index < 5; index += 1) {
+    const minBandX = padX + index * (glyphWidth + gap) - 2;
+    const maxBandX = minBandX + glyphWidth + 4;
+    const glyphRects = rects.filter((r) => r.x >= minBandX && r.x <= maxBandX);
+    const originX = Math.min(...glyphRects.map((r) => r.x));
+    const originY = Math.min(...glyphRects.map((r) => r.y));
+    const grid = Array.from({ length: 7 }, () => Array(5).fill("0"));
+    for (const r of glyphRects) {
+      const gx = (r.x - originX) / scale;
+      const gy = (r.y - originY) / scale;
+      if (gy >= 0 && gy < 7 && gx >= 0 && gx < 5) {
+        grid[gy][gx] = "1";
+      }
+    }
+    const rows = grid.map((row) => row.join(""));
+    const found = Object.entries(GLYPHS).find(
+      ([, pattern]) => pattern.join("|") === rows.join("|"),
+    );
+    if (found) chars.push(found[0]);
+  }
+
+  return chars.join("");
+}
+
+export function verifyCaptcha(token: string, attempt: string): boolean {
   try {
     const buf = Buffer.from(token, "base64url");
-    if (buf.length < 29) return null;
+    if (buf.length < 29) return false;
     const iv = buf.subarray(0, 12);
     const tag = buf.subarray(12, 28);
     const encrypted = buf.subarray(28);
@@ -130,20 +174,14 @@ export function decodeCaptchaToken(token: string): string | null {
     ) as { answer?: string; exp?: number };
 
     if (!payload.answer || typeof payload.exp !== "number" || payload.exp < Date.now()) {
-      return null;
+      return false;
     }
 
-    return payload.answer;
+    const expected = Buffer.from(payload.answer.toUpperCase());
+    const given = Buffer.from(attempt.trim().toUpperCase());
+    if (expected.length !== given.length || expected.length === 0) return false;
+    return timingSafeEqual(expected, given);
   } catch {
-    return null;
+    return false;
   }
-}
-
-export function verifyCaptcha(token: string, attempt: string): boolean {
-  const answer = decodeCaptchaToken(token);
-  if (!answer) return false;
-  const expected = Buffer.from(answer.toUpperCase());
-  const given = Buffer.from(attempt.trim().toUpperCase());
-  if (expected.length !== given.length || expected.length === 0) return false;
-  return timingSafeEqual(expected, given);
 }

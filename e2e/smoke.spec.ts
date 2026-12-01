@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { decodeCaptchaToken } from "../src/lib/captcha";
+import { decodeCaptchaImage } from "../src/lib/captcha";
 
 test.describe("core pages", () => {
   test("homepage loads with brand and product lineup", async ({ page }) => {
@@ -29,9 +29,9 @@ test.describe("core pages", () => {
     );
     await page.goto("/contact-us");
     const captchaResponse = await captchaResponsePromise;
-    const { token } = (await captchaResponse.json()) as { token: string };
-    const captchaAnswer = decodeCaptchaToken(token);
-    expect(captchaAnswer).toBeTruthy();
+    const { image } = (await captchaResponse.json()) as { image: string };
+    const captchaAnswer = decodeCaptchaImage(image);
+    expect(captchaAnswer).toHaveLength(5);
 
     await expect(page).toHaveTitle(/Contact/i);
     await expect(page.getByRole("heading", { name: /Contact us/i })).toBeVisible();
