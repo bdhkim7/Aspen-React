@@ -6,7 +6,7 @@ export type ContactInquiry = {
   message: string;
 };
 
-const COPY_RECIPIENT = "bdhkim0@gmail.com";
+const ALWAYS_RECIPIENTS = ["bdhkim0@gmail.com", "monica@aspenimaging.com"];
 const E2E_SMOKE_EMAIL = "e2e-smoke@aspenimaging.com";
 const SES_SIMULATOR_RECIPIENT = "success@simulator.amazonses.com";
 
@@ -20,8 +20,10 @@ function inquiryRecipients(senderEmail: string): string[] {
     .map((address) => address.trim())
     .filter(Boolean);
 
-  if (!configured.some((address) => address.toLowerCase() === COPY_RECIPIENT)) {
-    configured.push(COPY_RECIPIENT);
+  for (const recipient of ALWAYS_RECIPIENTS) {
+    if (!configured.some((address) => address.toLowerCase() === recipient)) {
+      configured.push(recipient);
+    }
   }
 
   return configured;
