@@ -80,6 +80,24 @@ export function ContactForm({
         throw new Error(data?.error ?? t.contact.sendError);
       }
 
+      if (typeof window !== "undefined") {
+        const win = window as Window & {
+          gtag?: (...args: unknown[]) => void;
+          dataLayer?: Record<string, unknown>[];
+        };
+        win.gtag?.("event", "generate_lead", {
+          inquiry_type: payload.inquiry,
+          country: payload.country,
+          locale,
+        });
+        win.dataLayer?.push({
+          event: "generate_lead",
+          inquiry_type: payload.inquiry,
+          country: payload.country,
+          locale,
+        });
+      }
+
       router.push(localizePath("/thank-you", locale));
     } catch (error) {
       setStatus("error");
