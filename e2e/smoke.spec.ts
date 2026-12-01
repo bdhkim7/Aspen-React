@@ -29,7 +29,8 @@ test.describe("core pages", () => {
     await expect(page.getByRole("heading", { name: /Contact us/i })).toBeVisible();
     await expect(page.getByPlaceholder("Name *")).toBeVisible();
     await expect(page.getByPlaceholder("Email *")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Send Inquiry" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Security check" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send Inquiry" })).toBeEnabled();
   });
 
   test("faqs page loads", async ({ page }) => {

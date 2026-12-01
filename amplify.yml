@@ -9,6 +9,7 @@ frontend:
         - npx playwright install chromium
     build:
       commands:
+        - env | grep -E '^(CAPTCHA_SECRET|CONTACT_TO_EMAIL|CONTACT_FROM_EMAIL|NEXT_PUBLIC_)' >> .env.production || true
         - npm run build
         # Smoke tests gate deploy: failure here stops Amplify from publishing
         - npm run test:e2e:ci
