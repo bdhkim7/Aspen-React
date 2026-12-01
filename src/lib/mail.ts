@@ -35,8 +35,6 @@ export async function sendContactInquiry(inquiry: ContactInquiry): Promise<void>
     process.env.CONTACT_FROM_EMAIL ||
     (process.env.AWS_EXECUTION_ENV ? "aspenimaging20@gmail.com" : undefined);
   const region = process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? "us-east-1";
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
 
   if (!from) {
     console.info("Contact inquiry received (CONTACT_FROM_EMAIL not configured)", inquiry);
@@ -44,12 +42,7 @@ export async function sendContactInquiry(inquiry: ContactInquiry): Promise<void>
   }
 
   const { SESClient, SendEmailCommand } = await import("@aws-sdk/client-ses");
-  const client = new SESClient({
-    region,
-    ...(accessKeyId && secretAccessKey
-      ? { credentials: { accessKeyId, secretAccessKey } }
-      : {}),
-  });
+  const client = new SESClient({ region });
 
   const body = [
     `Name: ${inquiry.name}`,
